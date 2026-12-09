@@ -326,6 +326,64 @@ TWEAK_SPECS: List[TweakSpec] = [
             RegTarget("HKCU", r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-310093Enabled", winreg.REG_DWORD, 0, 1),
         ],
     ),
+    # Privacidade & Debloat (estilo WinUtil / O&O ShutUp10++)
+    TweakSpec(
+        key="disable_bing_search",
+        category="privacidade",
+        title="Desativar Busca Web (Bing) no Menu Iniciar",
+        description="Deixa a pesquisa do Menu Iniciar instantânea, buscando apenas arquivos e apps locais.",
+        requires_admin=False,
+        requires_reboot=False,
+        targets=[
+            RegTarget("HKCU", r"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", winreg.REG_DWORD, 1, 0),
+            RegTarget("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", winreg.REG_DWORD, 0, 1),
+        ],
+    ),
+    TweakSpec(
+        key="disable_widgets",
+        category="privacidade",
+        title="Desativar Widgets e Feeds na Barra de Tarefas",
+        description="Impede o painel de Widgets/Notícias (WebView2) de consumir RAM e rede em segundo plano.",
+        requires_admin=False,
+        requires_reboot=False,
+        targets=[
+            RegTarget("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "TaskbarDa", winreg.REG_DWORD, 0, 1),
+        ],
+    ),
+    TweakSpec(
+        key="disable_advertising_id",
+        category="privacidade",
+        title="Desativar ID de Publicidade e Experiências Personalizadas",
+        description="Bloqueia rastreamento de anúncios por apps e sugestões baseadas em dados de diagnóstico.",
+        requires_admin=False,
+        requires_reboot=False,
+        targets=[
+            RegTarget("HKCU", r"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo", "Enabled", winreg.REG_DWORD, 0, 1),
+            RegTarget("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", winreg.REG_DWORD, 0, 1),
+        ],
+    ),
+    TweakSpec(
+        key="disable_bg_uwp_apps",
+        category="privacidade",
+        title="Restringir Apps da Loja em Segundo Plano",
+        description="Reduz consumo oculto de RAM, CPU e bateria por apps UWP que ficam abertos sem uso.",
+        requires_admin=False,
+        requires_reboot=False,
+        targets=[
+            RegTarget("HKCU", r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", winreg.REG_DWORD, 1, 0),
+        ],
+    ),
+    TweakSpec(
+        key="disable_telemetry_hklm",
+        category="privacidade",
+        title="Minimizar Telemetria de Diagnóstico do Windows",
+        description="Define o nível mínimo de telemetria permitido pela política do Windows (requer Admin).",
+        requires_admin=True,
+        requires_reboot=True,
+        targets=[
+            RegTarget("HKLM", r"SOFTWARE\Policies\Microsoft\Windows\DataCollection", "AllowTelemetry", winreg.REG_DWORD, 0, 1),
+        ],
+    ),
 ]
 
 TWEAKS_BY_KEY: Dict[str, TweakSpec] = {s.key: s for s in TWEAK_SPECS}

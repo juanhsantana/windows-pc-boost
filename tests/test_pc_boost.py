@@ -1,5 +1,5 @@
 """
-Suíte de testes automatizados (unittest) do PC Boost v3.0.
+Suíte de testes automatizados (unittest) do PC Boost v4.0.
 Todos os testes de escrita usam diretórios temporários isolados e nunca alteram o sistema do usuário.
 """
 
@@ -16,15 +16,22 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from advanced_tools import (
+    SAFE_UWP_BLOATWARE,
+    AppCacheCleaner,
+    AppPreferences,
+    AutoRamCleaner,
+    DiskFolderAnalyzer,
+)
 from app import PCBoostApp
 from app_paths import SingleInstanceGuard
 from optimizer import (
     PROTECTED_PROCESSES,
+    TWEAK_SPECS,
     BackupManager,
     GameAutoBoostManager,
     OptimizerEngine,
     SnapshotManager,
-    SnapshotRecord,
     format_bytes,
     parse_winget_upgrade_output,
 )
@@ -89,6 +96,10 @@ class TestOptimizerCore(unittest.TestCase):
             ok, msg = self.engine.terminate_process(999999, critical)
             self.assertFalse(ok)
             self.assertIn("segurança", msg.lower())
+
+    def test_privacy_tweaks_registered(self) -> None:
+        priv = [s for s in TWEAK_SPECS if s.category == "privacidade"]
+        self.assertGreaterEqual(len(priv), 5)
 
     def test_backup_records_original_only_once(self) -> None:
         bm = BackupManager(self.tmp_dir / "backup.json")
@@ -161,22 +172,77 @@ Visual Studio Code      Microsoft.VisualStudioCode 1.94.0    1.95.1      winget
         self.assertEqual(format_bytes(3 * 1024 ** 3), "3.0 GB")
 
 
+class TestAdvancedToolsV4(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp_dir = Path(self.tmp.name)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_uwp_allowlist_excludes_critical_apps(self) -> None:
+        for essential in (
+            "Microsoft.WindowsStore",
+            "Microsoft.WindowsCalculator",
+            "Microsoft.WindowsTerminal",
+            "Microsoft.GamingServices",
+            "Microsoft.XboxIdentityProvider",
+        ):
+            self.assertNotIn(essential, SAFE_UWP_BLOATWARE)
+
+    def test_disk_folder_analyzer_accuracy(self) -> None:
+        big = self.tmp_dir / "BigFolder"
+        small = self.tmp_dir / "SmallFolder"
+        big.mkdir()
+        small.mkdir()
+        (big / "a.bin").write_bytes(b"x" * 3000)
+        (small / "b.bin").write_bytes(b"y" * 1000)
+
+        total, entries = DiskFolderAnalyzer.scan_directory(self.tmp_dir, top_n=10)
+        self.assertEqual(total, 4000)
+        self.assertEqual(entries[0].name, "BigFolder")
+        self.assertEqual(entries[0].size_bytes, 3000)
+        self.assertAlmostEqual(entries[0].percent, 75.0, places=1)
+
+    def test_auto_ram_config_persistence(self) -> None:
+        ar = AutoRamCleaner(data_dir=self.tmp_dir)
+        ar.config["enabled"] = True
+        ar.config["threshold_pct"] = 80
+        ar.save_config()
+
+        ar2 = AutoRamCleaner(data_dir=self.tmp_dir)
+        self.assertTrue(ar2.config["enabled"])
+        self.assertEqual(ar2.config["threshold_pct"], 80)
+
+    def test_app_preferences_persistence(self) -> None:
+        prefs = AppPreferences(data_dir=self.tmp_dir)
+        prefs.data["minimize_to_tray"] = False
+        prefs.save()
+        prefs2 = AppPreferences(data_dir=self.tmp_dir)
+        self.assertFalse(prefs2.data["minimize_to_tray"])
+
+    def test_app_cache_analyzer_runs_cleanly(self) -> None:
+        cleaner = AppCacheCleaner()
+        reports = cleaner.analyze_all()
+        self.assertGreaterEqual(len(reports), 6)
+
+
 class TestGUISmoke(unittest.TestCase):
     def test_all_pages_subtabs_and_dialogs(self) -> None:
         root = tk.Tk()
         root.withdraw()
-        app = PCBoostApp(root)
+        app = PCBoostApp(root, enable_tray=False)
         try:
             for page in ("painel", "jogos_ram", "limpeza", "otimizacoes", "inicializacao", "manutencao"):
                 app.show_page(page)
                 root.update_idletasks()
-            for sub in ("ram", "autoboost"):
+            for sub in ("ram", "autoram", "autoboost"):
                 app._switch_jogos_tab(sub)
                 root.update_idletasks()
-            for sub in ("segura", "hibernacao", "grandes"):
+            for sub in ("segura", "apps", "pastas", "hibernacao", "grandes"):
                 app._switch_limpeza_tab(sub)
                 root.update_idletasks()
-            for sub in ("jogos", "geral", "energia"):
+            for sub in ("jogos", "geral", "privacidade", "debloat", "energia"):
                 app._switch_otim_tab(sub)
                 root.update_idletasks()
             for sub in ("boot", "ram"):
@@ -186,7 +252,6 @@ class TestGUISmoke(unittest.TestCase):
                 app._switch_maint_tab(sub)
                 root.update_idletasks()
 
-            # Testar abertura/fechamento de Paleta Ctrl+K e Modal Diff
             pal = CommandPaletteDialog(root, [("Teste", "Ação 1", lambda: None)])
             root.update_idletasks()
             pal.destroy()

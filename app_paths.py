@@ -21,7 +21,7 @@ import traceback
 from typing import Callable, Optional
 
 APP_NAME = "PC Boost"
-APP_VERSION = "3.0.0"
+APP_VERSION = "4.0.0"
 MUTEX_NAME = "Local\\PCBoost_SingleInstance_Mutex_v3"
 
 
