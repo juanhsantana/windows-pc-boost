@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+backup_config.json
+startup_disabled.json
+closed_work_apps.json
+disabled_startup_files/
